@@ -22,3 +22,7 @@ No build step, no network, no assets — everything is drawn and synthesized in 
 - `screenshots/` — real renders of the game (first is the cover)
 
 MIT licensed. Original art, code, names and music, generated procedurally at runtime.
+
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000) [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/lwj2238581806/lanterns-of-the-water-town/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000) [![reward](https://make.fun/badge/best-open-world-game-20261224-0000/lwj2238581806/lanterns-of-the-water-town/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
+Entered in the make.fun bounty: https://make.fun/bounty/best-open-world-game-20261224-0000
