@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lanterns of the Water Town — An Open World</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1622;font-family:Georgia,'Times New Roman',serif;color:#f3e9d2}
+  #game{position:absolute;inset:0;display:block}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:10;
+    background:radial-gradient(ellipse at 50% 35%,rgba(20,50,60,.55),rgba(5,12,20,.88) 75%)}
+  .hidden{display:none!important}
+  h1{font-size:clamp(34px,6vw,68px);letter-spacing:.06em;font-weight:400;color:#fdf6e3;text-shadow:0 0 34px rgba(255,190,90,.55),0 2px 0 rgba(0,0,0,.4)}
+  h1 .cn{display:block;font-size:.42em;letter-spacing:.55em;margin-top:10px;color:#ffd98a}
+  .sub{margin:18px 0 6px;font-size:clamp(14px,1.6vw,18px);font-style:italic;color:#cfe3d8;max-width:640px;line-height:1.55;padding:0 20px}
+  .btn{margin-top:26px;padding:14px 52px;font-family:inherit;font-size:20px;letter-spacing:.14em;color:#2a1a08;cursor:pointer;
+    background:linear-gradient(180deg,#ffe9b0,#f5c86b);border:1px solid #a97c2f;border-radius:999px;box-shadow:0 0 26px rgba(255,190,90,.45),inset 0 1px 0 #fff8}
+  .btn:hover{filter:brightness(1.08)}
+  .keys{margin-top:28px;font-size:14px;line-height:2;color:#b9cfc2}
+  .keys b{display:inline-block;min-width:26px;padding:1px 7px;margin:0 2px;border:1px solid #6f8f80;border-bottom-width:3px;border-radius:5px;background:rgba(255,255,255,.07);color:#ffe9b0;font-family:ui-monospace,monospace;font-size:13px}
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:5}
+  #quest{position:absolute;top:16px;left:18px;max-width:360px;padding:12px 16px;background:rgba(8,20,26,.62);border:1px solid rgba(255,217,138,.35);border-radius:12px;backdrop-filter:blur(3px)}
+  #quest .stage{font-size:11px;letter-spacing:.3em;color:#ffd98a;text-transform:uppercase}
+  #quest .goal{font-size:17px;margin-top:4px;line-height:1.4}
+  #quest .hint{font-size:13px;color:#b9cfc2;margin-top:3px;font-style:italic}
+  #bars{position:absolute;left:18px;bottom:18px;width:250px;padding:12px 14px;background:rgba(8,20,26,.62);border:1px solid rgba(255,217,138,.3);border-radius:12px}
+  .barlabel{font-size:11px;letter-spacing:.22em;color:#cfe3d8;display:flex;justify-content:space-between;margin-bottom:4px}
+  .bar{height:12px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:9px}
+  .bar>i{display:block;height:100%;border-radius:99px;transition:width .18s}
+  #hpFill{background:linear-gradient(90deg,#e2543e,#ff9a6b)}
+  #stFill{background:linear-gradient(90deg,#3fae8a,#9fe8c0)}
+  #counts{font-size:14px;color:#ffe9b0;white-space:nowrap}
+  #minimap{position:absolute;top:16px;right:18px;border:1px solid rgba(255,217,138,.45);border-radius:12px;background:rgba(8,20,26,.7)}
+  #zone{position:absolute;top:24px;left:50%;transform:translateX(-50%);font-size:26px;letter-spacing:.4em;color:#fdf6e3;text-shadow:0 0 18px rgba(255,190,90,.7);opacity:0;transition:opacity .6s}
+  #dialog{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:min(640px,90vw);padding:16px 22px;background:rgba(10,24,30,.88);
+    border:1px solid rgba(255,217,138,.5);border-radius:14px;pointer-events:none}
+  #dialog .who{color:#ffd98a;letter-spacing:.18em;font-size:13px;margin-bottom:5px}
+  #dialog .what{font-size:17px;line-height:1.55}
+  #dialog .next{font-size:12px;color:#9db8ab;margin-top:7px;text-align:right}
+  #prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:7px 18px;border-radius:99px;background:rgba(8,20,26,.75);
+    border:1px solid rgba(255,217,138,.55);font-size:15px;color:#ffe9b0}
+  #controls{position:absolute;right:18px;bottom:16px;font-size:12.5px;line-height:1.75;color:#a9c2b4;text-align:right;text-shadow:0 1px 3px #000}
+  #controls b{color:#ffe9b0;font-family:ui-monospace,monospace}
+  #toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:22px;color:#ffe9b0;text-shadow:0 0 20px rgba(255,170,60,.9);opacity:0;transition:opacity .4s;white-space:nowrap}
+  #vignette{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 58%,rgba(4,10,16,.5) 100%)}
+  #hurt{position:absolute;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,30,20,.55) 100%);opacity:0}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div><div id="hurt"></div>
+
+<div id="hud" class="hidden">
+  <div id="quest"><div class="stage" id="qStage">Chapter I</div><div class="goal" id="qGoal"></div><div class="hint" id="qHint"></div></div>
+  <div id="zone"></div><div id="toast"></div>
+  <canvas id="minimap" width="196" height="147"></canvas>
+  <div id="bars">
+    <div class="barlabel"><span>VITALITY</span><span id="hpNum"></span></div><div class="bar"><i id="hpFill"></i></div>
+    <div class="barlabel"><span>BREATH</span><span></span></div><div class="bar"><i id="stFill"></i></div>
+    <div id="counts"></div>
+  </div>
+  <div id="prompt" class="hidden"></div>
+  <div id="dialog" class="hidden"><div class="who" id="dWho"></div><div class="what" id="dWhat"></div><div class="next">E — continue</div></div>
+  <div id="controls"><b>WASD/←↑↓→</b> move &nbsp;<b>Shift</b> sprint<br><b>Space/J</b> sword &nbsp;<b>E</b> talk / light<br><b>P</b> pause &nbsp;<b>M</b> sound &nbsp;<b>R</b> restart</div>
+</div>
+
+<div id="menu" class="overlay">
+  <h1>Lanterns of the Water Town<span class="cn">江 南 河 灯</span></h1>
+  <p class="sub">On the eve of the Lantern Festival, fog-demons have stolen the twelve river lanterns of a Jiangnan water town.
+  Roam its canals, bridges and gardens, recover every lantern, and kindle the Great White Peony before the mist swallows the town.</p>
+  <button class="btn" id="startBtn">▶ &nbsp;BEGIN THE NIGHT</button>
+  <div class="keys">
+    <b>W</b><b>A</b><b>S</b><b>D</b> / arrows — explore &nbsp;·&nbsp; <b>Shift</b> sprint &nbsp;·&nbsp; <b>Space</b> sword<br>
+    <b>E</b> talk &amp; interact &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> sound on/off
+  </div>
+</div>
+
+<div id="end" class="overlay hidden">
+  <h1 id="endTitle"></h1>
+  <p class="sub" id="endText"></p>
+  <button class="btn" id="againBtn">↻ &nbsp;PLAY AGAIN</button>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <h1>Paused<span class="cn">暂 停</span></h1>
+  <p class="sub">The river holds its breath…</p>
+  <button class="btn" id="resumeBtn">▶ &nbsp;RESUME</button>
+  <div class="keys"><b>P</b> resume &nbsp;·&nbsp; <b>R</b> restart the night</div>
+</div>
+
+<script>
+'use strict';
+/* ============ Lanterns of the Water Town ============
+   A self-contained open-world canvas game. No assets, no network.
+   Explore a Jiangnan water town, recover 12 river lanterns,
+   fight fog-demons, talk to townsfolk, light the Great Peony. */
+const cvs=document.getElementById('game'),ctx=cvs.getContext('2d');
+const mm=document.getElementById('minimap'),mmx=mm.getContext('2d');
+const $=id=>document.getElementById(id);
+let VW=0,VH=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);VW=innerWidth;VH=innerHeight;
+  cvs.width=VW*DPR;cvs.height=VH*DPR;cvs.style.width=VW+'px';cvs.style.height=VH+'px';}
+addEventListener('resize',resize);resize();
+
+const WORLD={w:3400,h:2500};
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const lerp=(a,b,t)=>a+(b-a)*t;
+/* deterministic rng so the town is the same every visit */
+let seed=20261225;
+function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+function rr(a,b){return a+rnd()*(b-a);}
+function pick(arr){return arr[Math.floor(rnd()*arr.length)];}
+
+/* ---------- world layout ---------- */
+const ZONES=[
+ {name:'Ferry Dock',cn:'码 头',x:430,y:2050,r:430},
+ {name:'Lantern Market',cn:'市 集',x:1050,y:1500,r:470},
+ {name:'Peach Garden',cn:'桃 园',x:620,y:620,r:520},
+ {name:'Old Temple',cn:'古 寺',x:2750,y:560,r:500},
+ {name:'Lake Pavilion',cn:'湖 心 亭',x:2650,y:1850,r:520},
+ {name:'The Great Peony',cn:'白 牡 丹',x:1700,y:1050,r:430},
+];
+const PEONY={x:1700,y:980};
+/* canals: polylines with width; bridges where paths cross */
+const CANALS=[
+ {w:150,pts:[[-80,1750],[700,1680],[1250,1780],[1700,1620],[2250,1750],[2900,1650],[3480,1780]]},
+ {w:130,pts:[[1450,-80],[1520,600],[1400,1050],[1550,1600],[1480,2100],[1560,2580]]},
+ {w:110,pts:[[2300,1250],[2650,1500],[2650,1850],[2400,2250],[2550,2580]]},
+];
+const BRIDGES=[
+ {x:700,y:1690,a:.1},{x:1700,y:1620,a:-.15},{x:2900,y:1655,a:.05},
+ {x:1460,y:820,a:1.45},{x:1500,y:1900,a:1.6},{x:2650,y:1660,a:1.2},
+];
+function segDist(px,py,a,b){const vx=b[0]-a[0],vy=b[1]-a[1],wx=px-a[0],wy=py-a[1];
+  const t=clamp((wx*vx+wy*vy)/(vx*vx+vy*vy||1),0,1);return Math.hypot(px-(a[0]+vx*t),py-(a[1]+vy*t));}
+function inWater(x,y){for(const c of CANALS)for(let i=0;i<c.pts.length-1;i++)
+  if(segDist(x,y,c.pts[i],c.pts[i+1])<c.w/2)return true;return false;}
+function onBridge(x,y){return BRIDGES.some(b=>Math.hypot(x-b.x,y-b.y)<95);}
+
+const buildings=[],trees=[],lanternPosts=[],rocks=[],flowers=[],boats=[];
+function addBuilding(x,y,w,h,roof){buildings.push({x,y,w,h,roof:roof||pick(['#2e3d46','#37474f','#26343e','#40382e']),
+  wall:pick(['#e8dcc4','#dfd2b4','#efe4cc','#e2d6bd']),lit:rnd()<.75,seed:rnd()*10});}
+function scatter(n,fn){let tries=0,done=0;while(done<n&&tries++<n*30){const x=rr(90,WORLD.w-90),y=rr(90,WORLD.h-90);
+  if(inWater(x,y)||Math.hypot(x-PEONY.x,y-PEONY.y)<230)continue;fn(x,y);done++;}}
+/* town clusters around zones */
+for(const z of ZONES.slice(0,5)){const n=z.name==='Lantern Market'?16:9;
+  for(let i=0;i<n;i++){const a=rnd()*TAU,d=rr(150,z.r*.92),x=z.x+Math.cos(a)*d,y=z.y+Math.sin(a)*d*.8;
+    if(x<110||y<110||x>WORLD.w-110||y>WORLD.h-110||inWater(x,y))continue;
+    if(buildings.some(b=>Math.hypot(b.x-x,b.y-y)<165))continue;
+    addBuilding(x,y,rr(95,150),rr(70,105));}}
+addBuilding(2750,470,230,150,'#5a2e22'); /* temple hall */
+addBuilding(430,1930,180,110);            /* dock house */
+scatter(240,(x,y)=>trees.push({x,y,r:rr(26,52),kind:rnd()<.42?'peach':(rnd()<.5?'pine':'willow'),ph:rnd()*TAU}));
+scatter(90,(x,y)=>lanternPosts.push({x,y,ph:rnd()*TAU}));
+scatter(70,(x,y)=>rocks.push({x,y,r:rr(12,34),ph:rnd()*TAU}));
+scatter(420,(x,y)=>flowers.push({x,y,c:pick(['#f7c8d8','#fff3f6','#f2a7bb','#e8f0d8']),r:rr(2,4.5)}));
+for(let i=0;i<9;i++){const c=pick(CANALS),p=pick(c.pts);
+  boats.push({x:clamp(p[0]+rr(-60,60),80,WORLD.w-80),y:clamp(p[1]+rr(-40,40),80,WORLD.h-80),a:rr(0,TAU),ph:rnd()*TAU});}
+
+/* ---------- entities ---------- */
+const LANTERN_SPOTS=[[430,2230],[760,1330],[1050,1240],[1280,1620],[620,380],[350,760],[920,520],
+ [2750,800],[3050,420],[2650,2050],[2350,1980],[1980,700]];
+const NPC_DEFS=[
+ {name:'Old Ferryman',cn:'老船夫',x:520,y:1980,c:'#7a5c3e',lines:[
+   'Fog-demons snatched the twelve river lanterns at dusk, child.',
+   'Gather them all — the gold markers on your map show where they drift.',
+   'Then bring their light to the Great White Peony at the town heart. Press E beside her.']},
+ {name:'Market Auntie',cn:'市集阿婆',x:1120,y:1430,c:'#a04a5e',lines:[
+   'Mind the mist-wraiths between the stalls — they chase whoever carries light.',
+   'Your sword (Space) drives them off. Three good hits, no more.',
+   'Come back hurt and I will patch you up. There, free of charge.'],heal:true},
+ {name:'Garden Poet',cn:'桃园诗人',x:700,y:680,c:'#4a6b8a',lines:[
+   'Peach blossom falls on still water; a lantern answers from the deep.',
+   'Two lanterns hide in my garden. The willows know where.']},
+ {name:'Temple Monk',cn:'古寺僧人',x:2680,y:640,c:'#8a6d3b',lines:[
+   'Breathe. Sprint with Shift, but breath is finite — spend it wisely.',
+   'The demons fear bright places. Lantern posts are safe ground.']},
+ {name:'Pavilion Singer',cn:'湖心歌女',x:2580,y:1780,c:'#5e7a9e',lines:[
+   'I sing to the lake each night; tonight the lake sings back, afraid.',
+   'Two lanterns sank near my pavilion. Take them, and finish this.']},
+];
+let G=null;
+function newGame(){
+  seed=987654;
+  G={state:'play',time:0,dayT:.32,kills:0,talked:new Set(),stage:0,shake:0,flash:0,winT:0,
+    cam:{x:430,y:2050},
+    player:{x:430,y:2120,vx:0,vy:0,r:17,hp:100,maxhp:100,st:100,face:1,dir:-Math.PI/2,walk:0,atk:0,atkCd:0,hurt:0,dead:false},
+    lanterns:LANTERN_SPOTS.map((s,i)=>({x:s[0],y:s[1],got:false,ph:i*1.7})),
+    npcs:NPC_DEFS.map(d=>({...d,ph:rnd()*TAU,line:0})),
+    demons:[],particles:[],floaters:[],dialog:null,zoneName:'',zoneT:0,toast:'',toastT:0};
+  const dens=[[900,1100],[1750,1350],[2300,900],[1250,2050],[2900,1200],[600,1150],[2100,2100],[3050,2150]];
+  for(const d of dens)G.demons.push({x:d[0],y:d[1],hx:d[0],hy:d[1],vx:0,vy:0,r:21,hp:3,state:'patrol',
+    tx:d[0],ty:d[1],wait:rr(0,2),atkCd:0,hurt:0,ph:rnd()*TAU,dead:false,respawn:0});
+  for(let i=0;i<130;i++)G.particles.push(mkPetal(true));
+}
+function mkPetal(anywhere){const c=G?G.cam:{x:1700,y:1250};
+  return{x:c.x+rr(-900,900),y:anywhere?c.y+rr(-650,650):c.y-680,vx:rr(-14,6),vy:rr(16,38),r:rr(2.5,5.5),
+    a:rr(0,TAU),va:rr(-1.6,1.6),kind:rnd()<.72?'petal':'firefly',ph:rnd()*TAU};}
+const gotCount=()=>G.lanterns.filter(l=>l.got).length;
+
+/* ---------- audio: tiny synthesized pentatonic plucks ---------- */
+let AC=null,soundOn=true,ambTimer=0;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+  if(AC&&AC.state==='suspended')AC.resume();}
+function tone(f,dur,type,vol,slide){if(!soundOn||!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+  g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+.02);}
+const PENTA=[523.25,587.33,659.25,783.99,880,1046.5];
+const sfx={
+  collect(){tone(PENTA[gotCount()%6],.7,'triangle',.16);tone(PENTA[gotCount()%6]*2,.5,'sine',.05);},
+  swing(){tone(720,.14,'sawtooth',.035,180);},
+  hit(){tone(190,.18,'square',.09,70);},
+  hurt(){tone(140,.3,'sawtooth',.12,60);},
+  demonDie(){tone(880,.8,'triangle',.13,110);},
+  talk(){tone(659,.25,'triangle',.07);},
+  win(){[0,1,2,3,4,5].forEach((i,k)=>setTimeout(()=>tone(PENTA[i],1.1,'triangle',.15),k*170));},
+  lose(){[3,2,1,0].forEach((i,k)=>setTimeout(()=>tone(PENTA[i]/2,1,'triangle',.13),k*240));},
+  ambient(){tone(pick(PENTA)/2,2.4,'sine',.028);},
+};
+
+/* ---------- input ---------- */
+const keys={};
+addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  if(e.repeat)return;keys[e.key.toLowerCase()]=true;audio();
+  const k=e.key.toLowerCase();
+  if(k==='m'){soundOn=!soundOn;toast(soundOn?'Sound on':'Sound off');}
+  if(!G)return;
+  if(k==='p'){if(G.state==='play'){G.state='pause';$('pause').classList.remove('hidden');}
+    else if(G.state==='pause'){G.state='play';$('pause').classList.add('hidden');}}
+  if(k==='r'&&(G.state==='play'||G.state==='pause'||G.state==='end'))startGame();
+  if(G.state!=='play')return;
+  if(k==='e')interact();
+  if(k===' '||k==='j')attack();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function toast(t){if(!G)return;G.toast=t;G.toastT=2.6;$('toast').textContent=t;$('toast').style.opacity=1;}
+
+function nearestNPC(){let best=null,bd=86;for(const n of G.npcs){const d=dist(G.player,n);if(d<bd){bd=d;best=n;}}return best;}
+function interact(){
+  const p=G.player;
+  if(G.dialog){const n=G.dialog;n.line++;
+    if(n.line>=n.lines.length){G.dialog=null;$('dialog').classList.add('hidden');
+      if(n.heal&&p.hp<p.maxhp){p.hp=p.maxhp;toast('Auntie patched you up — vitality restored');burst(p.x,p.y,'#9fe8c0',16);}
+      if(G.stage===0&&n.name==='Old Ferryman')setStage(1);
+    }else showDialog(n);
+    sfx.talk();return;}
+  if(Math.hypot(p.x-PEONY.x,p.y-PEONY.y)<150){
+    if(gotCount()>=12)winGame();
+    else toast('The Great Peony sleeps — she needs all 12 lanterns ('+gotCount()+'/12)');
+    return;}
+  const n=nearestNPC();
+  if(n){n.line=0;G.dialog=n;G.talked.add(n.name);showDialog(n);sfx.talk();}
+}
+function showDialog(n){$('dWho').textContent=n.name+' · '+n.cn;$('dWhat').textContent=n.lines[n.line];
+  $('dialog').classList.remove('hidden');}
+function attack(){const p=G.player;if(p.atkCd>0||G.dialog)return;
+  p.atk=.22;p.atkCd=.38;sfx.swing();
+  for(const d of G.demons){if(d.dead)continue;const dd=dist(p,d);
+    if(dd<118){let da=Math.atan2(d.y-p.y,d.x-p.x)-p.dir;
+      while(da>Math.PI)da-=TAU;while(da<-Math.PI)da+=TAU;
+      if(Math.abs(da)<1.25||dd<52)hurtDemon(d);}}}
+function hurtDemon(d){d.hp--;d.hurt=.25;sfx.hit();burst(d.x,d.y,'#b8c8e8',10);
+  const p=G.player,a=Math.atan2(d.y-p.y,d.x-p.x);d.vx+=Math.cos(a)*340;d.vy+=Math.sin(a)*340;
+  if(d.hp<=0){d.dead=true;d.respawn=26;G.kills++;sfx.demonDie();burst(d.x,d.y,'#dfe9ff',34);
+    floater(d.x,d.y-30,'fog-demon dispelled');p.hp=Math.min(p.maxhp,p.hp+8);
+    if(G.stage===2&&G.kills>=3)setStage(3);}}
+function burst(x,y,c,n){for(let i=0;i<n;i++){const a=rnd()*TAU,s=rr(30,190);
+  G.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,r:rr(2,4.5),a,va:rr(-3,3),kind:'spark',c,life:rr(.4,.9),ph:0});}}
+function floater(x,y,t){G.floaters.push({x,y,t,life:1.8});}
+function setStage(s){G.stage=s;updateQuest();
+  toast(['','Chapter II — recover the lanterns','Chapter III — drive back the fog','Chapter IV — kindle the Peony'][s]||'');}
+function questInfo(){
+  const c=gotCount();
+  switch(G.stage){
+    case 0:return['Chapter I','Speak with the Old Ferryman at the dock','Follow the gold marker — press E to talk'];
+    case 1:return['Chapter II','Recover the river lanterns — '+c+' / 12','Gold dots on the minimap · sword: Space'];
+    case 2:return['Chapter III','Dispel fog-demons — '+Math.min(G.kills,3)+' / 3 · lanterns '+c+' / 12','They hunt lantern-bearers. Auntie heals you.'];
+    default:return['Chapter IV',c>=12?'Kindle the Great White Peony (E)':'Recover the last lanterns — '+c+' / 12','The Peony waits at the heart of town'];
+  }}
+function updateQuest(){const q=questInfo();$('qStage').textContent=q[0];$('qGoal').textContent=q[1];$('qHint').textContent=q[2];}
+function winGame(){G.state='end';G.winT=G.time;sfx.win();
+  for(let i=0;i<5;i++)setTimeout(()=>burst(PEONY.x+rr(-160,160),PEONY.y+rr(-160,60),pick(['#ffd98a','#f7c8d8','#fff3f6']),42),i*220);
+  $('endTitle').innerHTML='The Town Blooms Again<span class="cn">白 牡 丹 开</span>';
+  $('endText').textContent='Twelve lanterns rise over the canals and the Great White Peony opens to the night. '+
+    'You dispelled '+G.kills+' fog-demons and spoke with '+G.talked.size+' townsfolk in '+fmtTime(G.time)+'. The water town is safe — this year.';
+  setTimeout(()=>$('end').classList.remove('hidden'),1400);}
+function loseGame(){G.state='end';sfx.lose();
+  $('endTitle').innerHTML='Swallowed by Mist<span class="cn">雾 起</span>';
+  $('endText').textContent='The fog closes over the canals with '+gotCount()+' of 12 lanterns recovered. '+
+    'The ferryman will pole you back to the dock — try again, and mind the wraiths.';
+  setTimeout(()=>$('end').classList.remove('hidden'),900);}
+const fmtTime=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* ---------- simulation ---------- */
+function collide(e){
+  e.x=clamp(e.x,36,WORLD.w-36);e.y=clamp(e.y,36,WORLD.h-36);
+  for(const b of buildings){const hw=b.w/2+6,hh=b.h/2+4;
+    if(Math.abs(e.x-b.x)<hw+e.r&&Math.abs(e.y-b.y)<hh+e.r){
+      const dx=e.x-b.x,dy=e.y-b.y,px=hw+e.r-Math.abs(dx),py=hh+e.r-Math.abs(dy);
+      if(px<py)e.x=b.x+Math.sign(dx||1)*(hw+e.r);else e.y=b.y+Math.sign(dy||1)*(hh+e.r);}}
+  const pd=Math.hypot(e.x-PEONY.x,e.y-PEONY.y);
+  if(pd<86+e.r&&pd>0){e.x=PEONY.x+(e.x-PEONY.x)/pd*(86+e.r);e.y=PEONY.y+(e.y-PEONY.y)/pd*(86+e.r);}
+}
+function update(dt){
+  if(!G||G.state==='pause')return;
+  G.time+=dt;G.dayT=(G.dayT+dt/420)%1; /* slow dusk→night→dawn cycle */
+  const p=G.player;
+  if(G.state==='play'&&!G.dialog){
+    let mx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0);
+    let my=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0);
+    const len=Math.hypot(mx,my)||1;mx/=len;my/=len;
+    const wantSprint=(keys['shift'])&&p.st>1&&(mx||my);
+    if(wantSprint)p.st=Math.max(0,p.st-30*dt);else p.st=Math.min(100,p.st+17*dt);
+    let sp=wantSprint?392:238;
+    if(inWater(p.x,p.y)&&!onBridge(p.x,p.y))sp*=.52; /* wading the canals */
+    p.vx=lerp(p.vx,mx*sp,1-Math.pow(.0001,dt));p.vy=lerp(p.vy,my*sp,1-Math.pow(.0001,dt));
+    if(mx||my){p.dir=Math.atan2(my,mx);if(mx)p.face=Math.sign(mx);p.walk+=dt*(wantSprint?13:9.5);}
+    p.x+=p.vx*dt;p.y+=p.vy*dt;collide(p);
+  }
+  p.atkCd=Math.max(0,p.atkCd-dt);p.atk=Math.max(0,p.atk-dt);p.hurt=Math.max(0,p.hurt-dt);
+  /* lanterns */
+  for(const l of G.lanterns){if(l.got)continue;
+    if(Math.hypot(p.x-l.x,p.y-l.y)<44){l.got=true;sfx.collect();burst(l.x,l.y,'#ffd98a',22);
+      floater(l.x,l.y-34,'lantern '+gotCount()+' / 12');
+      if(G.stage===1&&gotCount()>=5)setStage(2);
+      if(gotCount()>=12){if(G.stage<3)setStage(3);toast('All twelve lanterns recovered — to the Great Peony!');}
+      updateQuest();}}
+  /* demons AI: patrol → chase → strike */
+  for(const d of G.demons){
+    if(d.dead){d.respawn-=dt;if(d.respawn<=0&&G.state==='play'){d.dead=false;d.hp=3;d.x=d.hx;d.y=d.hy;}continue;}
+    d.hurt=Math.max(0,d.hurt-dt);d.atkCd=Math.max(0,d.atkCd-dt);
+    const dp=dist(d,p),nearLamp=lanternPosts.some(l=>Math.hypot(l.x-d.x,l.y-d.y)<105);
+    if(G.state==='play'&&dp<330&&!nearLamp)d.state='chase';
+    else if(dp>470||nearLamp)d.state='patrol';
+    let tx,ty,sp;
+    if(d.state==='chase'){tx=p.x;ty=p.y;sp=196;}
+    else{d.wait-=dt;if(d.wait<=0){d.tx=d.hx+rr(-260,260);d.ty=d.hy+rr(-200,200);d.wait=rr(2.5,5);}
+      tx=d.tx;ty=d.ty;sp=74;}
+    const a=Math.atan2(ty-d.y,tx-d.x),dd=Math.hypot(tx-d.x,ty-d.y);
+    if(dd>14){d.vx=lerp(d.vx,Math.cos(a)*sp,1-Math.pow(.01,dt));d.vy=lerp(d.vy,Math.sin(a)*sp,1-Math.pow(.01,dt));}
+    d.x+=d.vx*dt;d.y+=d.vy*dt;d.vx*=Math.pow(.12,dt);d.vy*=Math.pow(.12,dt);
+    d.x=clamp(d.x,40,WORLD.w-40);d.y=clamp(d.y,40,WORLD.h-40);
+    if(G.state==='play'&&dp<46&&d.atkCd<=0&&p.hurt<=0){
+      d.atkCd=1.05;p.hurt=.9;p.hp-=13;G.shake=9;$('hurt').style.opacity=1;sfx.hurt();
+      p.vx+=Math.cos(Math.atan2(p.y-d.y,p.x-d.x))*330;p.vy+=Math.sin(Math.atan2(p.y-d.y,p.x-d.x))*330;
+      burst(p.x,p.y,'#ff9a6b',12);
+      if(p.hp<=0){p.hp=0;loseGame();}}
+  }
+  /* particles & floaters */
+  for(const q of G.particles){q.ph+=dt;
+    if(q.kind==='spark'){q.life-=dt;q.vy+=260*dt;}
+    else{q.x+=q.vx*dt+Math.sin(q.ph*1.7)*22*dt;q.y+=q.vy*dt;q.a+=q.va*dt;
+      if(q.y>G.cam.y+VH/2+40||q.x<G.cam.x-VW/2-60||q.x>G.cam.x+VW/2+60)Object.assign(q,mkPetal(false));}
+    if(q.kind==='spark'){q.x+=q.vx*dt;q.y+=q.vy*dt;}}
+  G.particles=G.particles.filter(q=>q.kind!=='spark'||q.life>0);
+  while(G.particles.length<130)G.particles.push(mkPetal(false));
+  for(const f of G.floaters){f.y-=34*dt;f.life-=dt;}
+  G.floaters=G.floaters.filter(f=>f.life>0);
+  /* camera */
+  const tx=clamp(p.x,VW/2-60,WORLD.w-VW/2+60),ty=clamp(p.y,VH/2-60,WORLD.h-VH/2+60);
+  G.cam.x=lerp(G.cam.x,VW>=WORLD.w?WORLD.w/2:tx,1-Math.pow(.001,dt));
+  G.cam.y=lerp(G.cam.y,VH>=WORLD.h?WORLD.h/2:ty,1-Math.pow(.001,dt));
+  G.shake=Math.max(0,G.shake-40*dt);
+  if($('hurt').style.opacity>0)$('hurt').style.opacity=Math.max(0,$('hurt').style.opacity-dt*1.6);
+  /* zone banner */
+  let zn='';for(const z of ZONES)if(Math.hypot(p.x-z.x,p.y-z.y)<z.r){zn=z.cn+' · '+z.name;break;}
+  if(zn&&zn!==G.zoneName){G.zoneName=zn;G.zoneT=3;$('zone').textContent=zn;$('zone').style.opacity=1;}
+  if(G.zoneT>0){G.zoneT-=dt;if(G.zoneT<=0)$('zone').style.opacity=0;}
+  if(G.toastT>0){G.toastT-=dt;if(G.toastT<=0)$('toast').style.opacity=0;}
+  /* ambient music */
+  ambTimer-=dt;if(ambTimer<=0){ambTimer=rr(2.8,5.5);if(G.state==='play')sfx.ambient();}
+  updateHUD();
+}
+function updateHUD(){
+  const p=G.player;
+  $('hpFill').style.width=(p.hp/p.maxhp*100)+'%';
+  $('stFill').style.width=p.st+'%';
+  $('hpNum').textContent=Math.ceil(p.hp)+' / '+p.maxhp;
+  $('counts').innerHTML='🏮 '+gotCount()+' / 12 &nbsp;·&nbsp; 👹 '+G.kills+' dispelled &nbsp;·&nbsp; ⏱ '+fmtTime(G.time);
+  const pr=$('prompt');
+  if(G.state==='play'&&!G.dialog){
+    if(Math.hypot(p.x-PEONY.x,p.y-PEONY.y)<150){pr.textContent=gotCount()>=12?'E — kindle the Great Peony':'The Peony needs 12 lanterns ('+gotCount()+'/12)';pr.classList.remove('hidden');}
+    else{const n=nearestNPC();if(n){pr.textContent='E — talk with '+n.name;pr.classList.remove('hidden');}
+      else pr.classList.add('hidden');}
+  }else pr.classList.add('hidden');
+}
+
+/* ---------- rendering ---------- */
+function nightAmt(){const t=G?G.dayT:.35; /* 0 dawn .25 day .5 dusk .75 night */
+  return clamp(Math.sin((t-.5)*TAU)*-.5+.5,0,1)*.85+.1;}
+function mixc(a,b,t){const pa=[1,3,5].map(i=>parseInt(a.substr(i,2),16)),pb=[1,3,5].map(i=>parseInt(b.substr(i,2),16));
+  return'rgb('+pa.map((v,i)=>Math.round(lerp(v,pb[i],t))).join(',')+')';}
+function glow(x,y,r,c,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,c.replace('A',a));g.addColorStop(1,c.replace('A','0'));
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();}
+const inView=(x,y,m)=>x>G.cam.x-VW/2-(m||160)&&x<G.cam.x+VW/2+(m||160)&&y>G.cam.y-VH/2-(m||160)&&y<G.cam.y+VH/2+(m||160);
+
+function drawGround(night,t){
+  ctx.fillStyle=mixc('#7d9b6a','#1d2f33',night);ctx.fillRect(G.cam.x-VW/2-40,G.cam.y-VH/2-40,VW+80,VH+80);
+  /* meadow patches */
+  for(let i=0;i<46;i++){const x=(i*733)%WORLD.w,y=(i*1049)%WORLD.h;if(!inView(x,y,340))continue;
+    ctx.fillStyle=i%2?mixc('#88a873','#22383a',night):mixc('#74915f','#1a2c30',night);
+    ctx.beginPath();ctx.ellipse(x,y,190+(i%5)*46,120+(i%3)*40,i,0,TAU);ctx.fill();}
+  /* stone paths between zones */
+  ctx.strokeStyle=mixc('#c9b995','#3d4a4c',night);
+  ctx.lineCap='round';
+  const roads=[[430,2050,1050,1500],[1050,1500,1700,1050],[1700,1050,2750,560],[1700,1050,2650,1850],
+    [620,620,1050,1500],[620,620,1700,1050],[430,2050,620,620],[1050,1500,2650,1850]];
+  for(const r of roads){ctx.lineWidth=52;ctx.globalAlpha=.55;ctx.beginPath();
+    ctx.moveTo(r[0],r[1]);ctx.quadraticCurveTo((r[0]+r[2])/2+90,(r[1]+r[3])/2-70,r[2],r[3]);ctx.stroke();ctx.globalAlpha=1;}
+  /* plaza at peony */
+  ctx.fillStyle=mixc('#d6c6a2','#46545a',night);ctx.beginPath();ctx.arc(PEONY.x,PEONY.y,215,0,TAU);ctx.fill();
+  ctx.strokeStyle=mixc('#b39b6e','#5c6a66',night);ctx.lineWidth=5;
+  for(const r of[70,130,190]){ctx.beginPath();ctx.arc(PEONY.x,PEONY.y,r,0,TAU);ctx.stroke();}
+  for(const f of flowers){if(!inView(f.x,f.y,20))continue;ctx.fillStyle=f.c;ctx.globalAlpha=.85;
+    ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,TAU);ctx.fill();ctx.globalAlpha=1;}
+}
+function drawWater(night,t){
+  for(const c of CANALS){
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.strokeStyle=mixc('#8a7a5c','#2c3a3e',night);ctx.lineWidth=c.w+26;pathOf(c.pts);ctx.stroke();
+    const g=ctx.createLinearGradient(0,G.cam.y-VH/2,0,G.cam.y+VH/2);
+    g.addColorStop(0,mixc('#5d94a8','#16323f',night));g.addColorStop(1,mixc('#3f7d96','#0e2733',night));
+    ctx.strokeStyle=g;ctx.lineWidth=c.w;pathOf(c.pts);ctx.stroke();
+    /* ripples + lantern reflections */
+    ctx.strokeStyle='rgba(255,225,170,'+(0.10+night*.22)+')';ctx.lineWidth=2;
+    for(let i=0;i<c.pts.length-1;i++){const a=c.pts[i],b=c.pts[i+1],seg=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      for(let s=30;s<seg;s+=86){const u=s/seg,x=lerp(a[0],b[0],u)+Math.sin(t*1.3+s)*9,y=lerp(a[1],b[1],u);
+        if(!inView(x,y,60))continue;const w=16+10*Math.sin(t*2+s*1.7);
+        ctx.beginPath();ctx.moveTo(x-w,y);ctx.quadraticCurveTo(x,y+4,x+w,y);ctx.stroke();}}
+  }
+  for(const b of boats){if(!inView(b.x,b.y,120))continue;ctx.save();ctx.translate(b.x,b.y+Math.sin(t*1.4+b.ph)*3);ctx.rotate(b.a);
+    ctx.fillStyle='#5d4630';ctx.beginPath();ctx.ellipse(0,0,52,15,0,0,TAU);ctx.fill();
+    ctx.fillStyle='#7a5c3e';ctx.beginPath();ctx.ellipse(0,0,42,10,0,0,TAU);ctx.fill();
+    ctx.fillStyle='#3d4a4c';ctx.beginPath();ctx.arc(-6,0,17,Math.PI,0);ctx.fill();
+    glow(30,0,44,'rgba(255,190,90,A)',.5*night+.15);
+    ctx.fillStyle='#ffca7a';ctx.beginPath();ctx.arc(30,0,5,0,TAU);ctx.fill();ctx.restore();}
+}
+function pathOf(pts){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length-1;i++){const mx=(pts[i][0]+pts[i+1][0])/2,my=(pts[i][1]+pts[i+1][1])/2;
+    ctx.quadraticCurveTo(pts[i][0],pts[i][1],mx,my);}
+  ctx.lineTo(pts[pts.length-1][0],pts[pts.length-1][1]);}
+function drawBridge(b,night){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.a);
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(0,16,104,30,0,0,TAU);ctx.fill();
+  for(let i=-4;i<=4;i++){const x=i*23,y=-Math.cos(i/4*Math.PI/2)*26;
+    ctx.fillStyle=mixc('#a89a80','#4c585c',night);ctx.fillRect(x-11,y-26,22,52);
+    ctx.strokeStyle='rgba(60,50,40,.35)';ctx.lineWidth=1;ctx.strokeRect(x-11,y-26,22,52);}
+  ctx.strokeStyle=mixc('#8a7a5e','#3d4a4c',night);ctx.lineWidth=6;
+  for(const s of[-27,27]){ctx.beginPath();for(let i=-4;i<=4;i++){const x=i*23,y=-Math.cos(i/4*Math.PI/2)*26+s;
+    i===-4?ctx.moveTo(x,y):ctx.lineTo(x,y);}ctx.stroke();}
+  for(const i of[-4,-2,0,2,4]){const x=i*23,y=-Math.cos(i/4*Math.PI/2)*26;
+    ctx.fillStyle=mixc('#8a7a5e','#3d4a4c',night);ctx.fillRect(x-3,y-34,6,10);ctx.fillRect(x-3,y+24,6,10);}
+  ctx.restore();}
+function drawBuilding(b,night,t){
+  ctx.fillStyle='rgba(10,20,24,.32)';ctx.beginPath();
+  ctx.ellipse(b.x+10,b.y+b.h/2+14,b.w*.58,20,0,0,TAU);ctx.fill();
+  ctx.fillStyle=mixc(b.wall,'#5c665f',night*.75);
+  ctx.fillRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h);
+  ctx.strokeStyle='rgba(70,55,40,.4)';ctx.lineWidth=2;ctx.strokeRect(b.x-b.w/2,b.y-b.h/2,b.w,b.h);
+  /* glowing windows */
+  const cols=Math.max(2,Math.floor(b.w/38));
+  for(let i=0;i<cols;i++)for(let j=0;j<2;j++){
+    const wx=b.x-b.w/2+18+i*(b.w-30)/(cols-1||1),wy=b.y-b.h/2+20+j*(b.h-38);
+    const on=b.lit&&((i*7+j*3+Math.floor(b.seed*10))%4!==0);
+    ctx.fillStyle=on?'rgba(255,196,100,'+(.35+night*.6)+')':mixc('#5d6d72','#2c3a3e',night);
+    ctx.fillRect(wx-8,wy-10,16,20);
+    ctx.strokeStyle='rgba(70,55,40,.55)';ctx.lineWidth=1.4;ctx.strokeRect(wx-8,wy-10,16,20);
+    ctx.beginPath();ctx.moveTo(wx,wy-10);ctx.lineTo(wx,wy+10);ctx.stroke();}
+  /* tiled roof with upturned eaves */
+  const rw=b.w/2+20,rh=b.h/2+15;
+  ctx.fillStyle=mixc(b.roof,'#141f26',night*.6);
+  ctx.beginPath();ctx.moveTo(b.x-rw,b.y-rh+12);
+  ctx.quadraticCurveTo(b.x-rw*.55,b.y-rh-16,b.x,b.y-rh-18);
+  ctx.quadraticCurveTo(b.x+rw*.55,b.y-rh-16,b.x+rw,b.y-rh+12);
+  ctx.quadraticCurveTo(b.x+rw*.6,b.y-rh+26,b.x,b.y-rh+28);
+  ctx.quadraticCurveTo(b.x-rw*.6,b.y-rh+26,b.x-rw,b.y-rh+12);ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=2;
+  for(let i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(b.x+i*rw/3.4,b.y-rh-13+Math.abs(i)*2.4);
+    ctx.quadraticCurveTo(b.x+i*rw/3.1,b.y-rh+8,b.x+i*rw/2.9,b.y-rh+24);ctx.stroke();}
+  ctx.fillStyle=mixc('#1d2a31','#0d161c',night*.5);
+  ctx.beginPath();ctx.ellipse(b.x,b.y-rh-17,rw*.34,6,0,0,TAU);ctx.fill();
+  /* door lantern */
+  if(b.lit){const lx=b.x+b.w/2-8,ly=b.y+b.h/2-4+Math.sin(t*2+b.seed*9)*2;
+    glow(lx,ly,52,'rgba(255,180,80,A)',.34*night+.08);
+    ctx.fillStyle='#e2543e';ctx.beginPath();ctx.ellipse(lx,ly,7,9,0,0,TAU);ctx.fill();
+    ctx.fillStyle='#ffd98a';ctx.fillRect(lx-3,ly-3,6,6);}
+}
+function drawTree(tr,night,t){
+  ctx.fillStyle='rgba(10,20,24,.3)';ctx.beginPath();ctx.ellipse(tr.x+8,tr.y+tr.r*.55,tr.r*.85,tr.r*.3,0,0,TAU);ctx.fill();
+  ctx.strokeStyle='#4c3826';ctx.lineWidth=6;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(tr.x,tr.y+tr.r*.6);ctx.quadraticCurveTo(tr.x+4,tr.y,tr.x-2,tr.y-tr.r*.4);ctx.stroke();
+  const sway=Math.sin(t*1.1+tr.ph)*3;
+  if(tr.kind==='willow'){ctx.strokeStyle=mixc('#6d9b5e','#27443c',night);ctx.lineWidth=3.4;
+    for(let i=0;i<11;i++){const a=Math.PI*(.08+i*.084),x0=tr.x+Math.cos(a)*tr.r*.75,y0=tr.y-tr.r*.35+Math.sin(a)*tr.r*.3;
+      ctx.beginPath();ctx.moveTo(x0,y0);
+      ctx.quadraticCurveTo(x0+sway,y0+tr.r*.75,x0+sway*1.6,y0+tr.r*1.25);ctx.stroke();}
+    ctx.fillStyle=mixc('#7fae6b','#2c4c40',night);ctx.beginPath();
+    ctx.ellipse(tr.x+sway*.4,tr.y-tr.r*.42,tr.r*.92,tr.r*.55,0,0,TAU);ctx.fill();}
+  else{const cols=tr.kind==='peach'?['#f2b8cc','#f7cdd9','#e89bb4']:['#4d7a52','#5d8a5e','#3f6b48'];
+    for(let i=0;i<6;i++){const a=i/6*TAU+tr.ph,x=tr.x+Math.cos(a)*tr.r*.48+sway,y=tr.y-tr.r*.45+Math.sin(a)*tr.r*.34;
+      ctx.fillStyle=mixc(cols[i%3],'#1e332f',night*.72);ctx.beginPath();ctx.arc(x,y,tr.r*.56,0,TAU);ctx.fill();}
+    if(tr.kind==='peach'){ctx.fillStyle='rgba(255,240,246,.8)';
+      for(let i=0;i<7;i++){const a=tr.ph+i*2.4;ctx.beginPath();
+        ctx.arc(tr.x+Math.cos(a)*tr.r*.7+sway,tr.y-tr.r*.45+Math.sin(a)*tr.r*.45,3,0,TAU);ctx.fill();}}}
+}
+
+function drawLanternPost(l,night,t){
+  ctx.strokeStyle='#3a2e20';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(l.x,l.y+16);ctx.lineTo(l.x,l.y-26);ctx.stroke();
+  const bob=Math.sin(t*2.2+l.ph)*2.4;
+  glow(l.x,l.y-34+bob,86,'rgba(255,185,85,A)',.30*night+.07);
+  ctx.fillStyle='#e2543e';ctx.beginPath();ctx.ellipse(l.x,l.y-34+bob,11,14,0,0,TAU);ctx.fill();
+  ctx.fillStyle='#ffd98a';ctx.beginPath();ctx.ellipse(l.x,l.y-34+bob,5.5,9,0,0,TAU);ctx.fill();
+  ctx.strokeStyle='rgba(120,40,25,.6)';ctx.lineWidth=1.2;
+  for(const s of[-6,0,6]){ctx.beginPath();ctx.moveTo(l.x+s,l.y-47+bob);ctx.quadraticCurveTo(l.x+s*1.5,l.y-34+bob,l.x+s,l.y-21+bob);ctx.stroke();}
+}
+function drawRiverLantern(l,night,t){
+  const bob=Math.sin(t*2+l.ph)*4,y=l.y+bob;
+  glow(l.x,y,96,'rgba(255,200,100,A)',.5+.3*Math.sin(t*3+l.ph));
+  ctx.strokeStyle='rgba(255,225,170,.5)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(l.x,l.y+16,30+6*Math.sin(t*2.4+l.ph),9,0,0,TAU);ctx.stroke();
+  ctx.fillStyle='#8a5a34';ctx.beginPath();ctx.ellipse(l.x,y+12,25,8,0,0,TAU);ctx.fill();
+  for(let i=0;i<6;i++){const a=i/6*TAU+t*.35;
+    ctx.fillStyle=i%2?'#fdf3f6':'#f7c8d8';ctx.beginPath();
+    ctx.ellipse(l.x+Math.cos(a)*13,y+Math.sin(a)*6,13,7,a,0,TAU);ctx.fill();}
+  ctx.fillStyle='#ffdf9e';ctx.beginPath();ctx.arc(l.x,y-2,8,0,TAU);ctx.fill();
+  ctx.fillStyle='#fff6da';ctx.beginPath();ctx.arc(l.x,y-4,4,0,TAU);ctx.fill();
+  /* beacon so objectives read across the world */
+  const bg=ctx.createLinearGradient(0,y-190,0,y);
+  bg.addColorStop(0,'rgba(255,210,120,0)');bg.addColorStop(1,'rgba(255,210,120,.34)');
+  ctx.fillStyle=bg;ctx.fillRect(l.x-5,y-190,10,190);
+}
+function drawPeony(night,t){
+  const lit=gotCount()>=12||G.state==='end';
+  glow(PEONY.x,PEONY.y-30,lit?430:270,'rgba(255,205,130,A)',lit?.62:.30);
+  /* stone terrace + pond ring */
+  ctx.fillStyle=mixc('#9db8b4','#27434c',night);ctx.beginPath();ctx.arc(PEONY.x,PEONY.y,118,0,TAU);ctx.fill();
+  ctx.strokeStyle='rgba(255,230,180,.4)';ctx.lineWidth=2;
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(PEONY.x,PEONY.y,86+i*14,86+i*14,0,t*.2+i,t*.2+i+4.4);ctx.stroke();}
+  /* giant layered petals */
+  const breathe=1+Math.sin(t*1.15)*.022,open=lit?1:.55;
+  for(let layer=0;layer<3;layer++){
+    const n=9-layer*2,R=(104-layer*27)*breathe,pr=56-layer*11;
+    for(let i=0;i<n;i++){const a=i/n*TAU+layer*.36+t*.03;
+      const x=PEONY.x+Math.cos(a)*R*open,y=PEONY.y-14+Math.sin(a)*R*.72*open;
+      const g=ctx.createRadialGradient(x,y,2,x,y,pr);
+      g.addColorStop(0,layer===2?'#fffaf0':'#fdf0f2');g.addColorStop(1,layer===0?'#eeb9c9':'#f7d7df');
+      ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,pr,pr*.62,a,0,TAU);ctx.fill();
+      ctx.strokeStyle='rgba(214,150,170,.45)';ctx.lineWidth=1.4;ctx.stroke();}}
+  const cg=ctx.createRadialGradient(PEONY.x,PEONY.y-18,2,PEONY.x,PEONY.y-18,44);
+  cg.addColorStop(0,lit?'#fff3c4':'#f3dfae');cg.addColorStop(1,'#e8b96b');
+  ctx.fillStyle=cg;ctx.beginPath();ctx.arc(PEONY.x,PEONY.y-18,lit?40:30,0,TAU);ctx.fill();
+  ctx.fillStyle='#c98f3d';
+  for(let i=0;i<16;i++){const a=i*2.4;ctx.beginPath();
+    ctx.arc(PEONY.x+Math.cos(a)*22,PEONY.y-18+Math.sin(a)*22,3,0,TAU);ctx.fill();}
+  /* orbiting recovered lanterns */
+  G.lanterns.forEach((l,i)=>{if(!l.got)return;const a=t*.5+i/12*TAU;
+    const x=PEONY.x+Math.cos(a)*168,y=PEONY.y-26+Math.sin(a)*104+Math.sin(t*2+i)*5;
+    glow(x,y,42,'rgba(255,200,100,A)',.65);
+    ctx.fillStyle='#ffe1a0';ctx.beginPath();ctx.arc(x,y,6,0,TAU);ctx.fill();});
+  if(!lit){ctx.fillStyle='rgba(253,246,227,.92)';ctx.font='15px Georgia';ctx.textAlign='center';
+    ctx.fillText('🏮 '+gotCount()+' / 12',PEONY.x,PEONY.y+148);}
+}
+function drawFigure(x,y,opt){
+  const{robe,trim,face,walk,hat}=opt,bob=Math.abs(Math.sin(walk))*3.4,sw=Math.sin(walk)*7;
+  ctx.fillStyle='rgba(8,16,20,.36)';ctx.beginPath();ctx.ellipse(x,y+22,19,7,0,0,TAU);ctx.fill();
+  ctx.strokeStyle='#2c2c34';ctx.lineWidth=6.4;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x-4,y+8-bob);ctx.lineTo(x-5+sw,y+23);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+4,y+8-bob);ctx.lineTo(x+5-sw,y+23);ctx.stroke();
+  const g=ctx.createLinearGradient(x,y-30,x,y+16);g.addColorStop(0,robe);g.addColorStop(1,trim);
+  ctx.fillStyle=g;ctx.beginPath();
+  ctx.moveTo(x-13,y+15-bob);ctx.quadraticCurveTo(x-15,y-14-bob,x-8,y-24-bob);
+  ctx.lineTo(x+8,y-24-bob);ctx.quadraticCurveTo(x+15,y-14-bob,x+13,y+15-bob);
+  ctx.quadraticCurveTo(x,y+20-bob,x-13,y+15-bob);ctx.fill();
+  ctx.strokeStyle=trim;ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(x-9,y-22-bob);ctx.lineTo(x+3,y-2-bob);ctx.lineTo(x-3,y+13-bob);ctx.stroke();
+  ctx.fillStyle='#f0c8a0';ctx.beginPath();ctx.arc(x,y-33-bob,10.5,0,TAU);ctx.fill();
+  ctx.fillStyle='#241d18';ctx.beginPath();ctx.arc(x,y-37-bob,10.5,Math.PI*.95,Math.PI*2.05);ctx.fill();
+  ctx.beginPath();ctx.arc(x,y-46-bob,4.6,0,TAU);ctx.fill();
+  if(hat){ctx.fillStyle='#c9a86a';ctx.beginPath();ctx.ellipse(x,y-40-bob,19,6,0,0,TAU);ctx.fill();
+    ctx.beginPath();ctx.ellipse(x,y-44-bob,10,6,0,Math.PI,0);ctx.fill();}
+  ctx.fillStyle='#241d18';
+  ctx.beginPath();ctx.arc(x+face*3.6-3,y-32-bob,1.5,0,TAU);ctx.arc(x+face*3.6+3.4,y-32-bob,1.5,0,TAU);ctx.fill();
+  return bob;
+}
+function drawPlayer(night,t){
+  const p=G.player;if(p.hurt>0&&Math.floor(t*18)%2===0)ctx.globalAlpha=.45;
+  glow(p.x,p.y-14,120,'rgba(255,205,125,A)',.34*night+.10);
+  const bob=drawFigure(p.x,p.y,{robe:'#2e6f73',trim:'#173f46',face:p.face,walk:p.walk,hat:false});
+  /* carried lantern in off hand */
+  const lx=p.x-p.face*20,ly=p.y-2-bob+Math.sin(t*3.2)*2.4;
+  ctx.strokeStyle='#3a2e20';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(p.x-p.face*11,p.y-12-bob);ctx.lineTo(lx,ly-12);ctx.stroke();
+  glow(lx,ly,58,'rgba(255,190,90,A)',.55);
+  ctx.fillStyle='#e2543e';ctx.beginPath();ctx.ellipse(lx,ly,8,10.5,0,0,TAU);ctx.fill();
+  ctx.fillStyle='#ffd98a';ctx.beginPath();ctx.ellipse(lx,ly,4,6.4,0,0,TAU);ctx.fill();
+  /* sword */
+  const swing=p.atk>0?(0.22-p.atk)/0.22:0;
+  const sa=p.dir+(p.atk>0?lerp(-1.5,1.15,swing):.62);
+  const hx=p.x+Math.cos(p.dir)*12,hy=p.y-12-bob+Math.sin(p.dir)*7;
+  if(p.atk>0){ctx.strokeStyle='rgba(210,235,255,'+(.55*(1-swing))+')';ctx.lineWidth=17;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(p.x,p.y-8,86,p.dir-1.5,p.dir-1.5+swing*2.65);ctx.stroke();}
+  ctx.strokeStyle='#dfe9f2';ctx.lineWidth=4.4;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(hx+Math.cos(sa)*44,hy+Math.sin(sa)*44);ctx.stroke();
+  ctx.strokeStyle='#8a6d3b';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(hx-Math.cos(sa)*9,hy-Math.sin(sa)*9);ctx.lineTo(hx,hy);ctx.stroke();
+  ctx.globalAlpha=1;
+}
+function drawNPC(n,night,t){
+  const bob=drawFigure(n.x,n.y,{robe:n.c,trim:'#2c2c34',face:Math.sin(t*.6+n.ph)>0?1:-1,walk:t*2+n.ph,hat:n.name==='Old Ferryman'});
+  glow(n.x,n.y-16,74,'rgba(255,205,125,A)',.20*night+.05);
+  const isQuest=G.stage===0&&n.name==='Old Ferryman';
+  if(isQuest||!G.talked.has(n.name)){
+    const yy=n.y-76+Math.sin(t*3.4)*5;
+    ctx.fillStyle='#ffd98a';ctx.font='bold 25px Georgia';ctx.textAlign='center';
+    ctx.shadowColor='rgba(255,180,80,.9)';ctx.shadowBlur=12;
+    ctx.fillText(isQuest?'!':'?',n.x,yy);ctx.shadowBlur=0;}
+  ctx.fillStyle='rgba(253,246,227,.94)';ctx.font='13.5px Georgia';ctx.textAlign='center';
+  ctx.fillText(n.name,n.x,n.y+42);
+}
+function drawDemon(d,night,t){
+  const hover=Math.sin(t*2.6+d.ph)*6,y=d.y+hover;
+  glow(d.x,y,104,'rgba(130,160,230,A)',d.state==='chase'?.42:.24);
+  ctx.fillStyle='rgba(8,14,26,.4)';ctx.beginPath();ctx.ellipse(d.x,d.y+30,26,9,0,0,TAU);ctx.fill();
+  for(let i=0;i<5;i++){const a=t*1.7+d.ph+i/5*TAU;
+    ctx.fillStyle='rgba(96,118,168,'+(.30-i*.035)+')';ctx.beginPath();
+    ctx.ellipse(d.x+Math.cos(a)*17,y+Math.sin(a)*13+8,27-i*2.6,21-i*2,a,0,TAU);ctx.fill();}
+  const g=ctx.createRadialGradient(d.x-7,y-12,3,d.x,y,36);
+  g.addColorStop(0,d.hurt>0?'#ffffff':'#8fa8d8');g.addColorStop(1,'#33415e');
+  ctx.fillStyle=g;ctx.beginPath();
+  ctx.moveTo(d.x-27,y+26);
+  for(let i=0;i<=6;i++){const x=d.x-27+i*9;ctx.quadraticCurveTo(x+4,y+34+Math.sin(t*7+i*1.8+d.ph)*6,x+9,y+25);}
+  ctx.quadraticCurveTo(d.x+31,y-16,d.x,y-35);ctx.quadraticCurveTo(d.x-31,y-16,d.x-27,y+26);ctx.fill();
+  /* horns + eyes */
+  ctx.strokeStyle='#c8d6f2';ctx.lineWidth=4.4;ctx.lineCap='round';
+  for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(d.x+s*13,y-29);
+    ctx.quadraticCurveTo(d.x+s*24,y-44,d.x+s*19,y-54);ctx.stroke();}
+  const look=Math.atan2(G.player.y-d.y,G.player.x-d.x);
+  for(const s of[-1,1]){const ex=d.x+s*10+Math.cos(look)*3,ey=y-10+Math.sin(look)*2.4;
+    glow(ex,ey,17,'rgba(255,90,70,A)',.8);
+    ctx.fillStyle='#ff6a55';ctx.beginPath();ctx.arc(ex,ey,3.6,0,TAU);ctx.fill();}
+  ctx.strokeStyle='rgba(230,240,255,.85)';ctx.lineWidth=2.2;ctx.beginPath();
+  ctx.arc(d.x,y+5,9,.25*Math.PI,.75*Math.PI);ctx.stroke();
+  for(let i=-1;i<=1;i++){ctx.fillStyle='#eef4ff';ctx.beginPath();
+    ctx.moveTo(d.x+i*7-2.6,y+11);ctx.lineTo(d.x+i*7+2.6,y+11);ctx.lineTo(d.x+i*7,y+18);ctx.fill();}
+  if(d.hp<3){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(d.x-24,y-66,48,6);
+    ctx.fillStyle='#ff8a70';ctx.fillRect(d.x-24,y-66,48*d.hp/3,6);}
+}
+
+function render(){
+  const t=G?G.time:0,night=G?nightAmt():.55;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const cam=G?G.cam:{x:1700,y:1250};
+  const shx=G&&G.shake?(rnd()-.5)*G.shake:0,shy=G&&G.shake?(rnd()-.5)*G.shake:0;
+  ctx.save();ctx.translate(VW/2-cam.x+shx,VH/2-cam.y+shy);
+  if(!G){G={cam,time:0,dayT:.6,lanterns:[],particles:[],floaters:[],state:'menu',talked:new Set(),stage:0,kills:0,
+    player:{x:1700,y:1250},demons:[],npcs:[]};drawScene(night,t);ctx.restore();G=null;return;}
+  drawScene(night,t);
+  ctx.restore();
+  /* night tint + moon */
+  ctx.fillStyle='rgba(10,18,44,'+(night*.20)+')';ctx.fillRect(0,0,VW,VH);
+  if(night>.35){const mx=VW-120,my=92;glow(mx,my,120,'rgba(240,240,215,A)',.5*night);
+    ctx.fillStyle='rgba(248,244,222,'+(.55+.45*night)+')';ctx.beginPath();ctx.arc(mx,my,27,0,TAU);ctx.fill();
+    ctx.fillStyle='rgba(16,28,52,'+(night*.85)+')';ctx.beginPath();ctx.arc(mx-13,my-6,23,0,TAU);ctx.fill();}
+  drawMinimap();
+}
+function drawScene(night,t){
+  drawGround(night,t);drawWater(night,t);
+  for(const b of BRIDGES)if(inView(b.x,b.y,180))drawBridge(b,night);
+  /* y-sorted world objects */
+  const objs=[];
+  for(const b of buildings)if(inView(b.x,b.y,260))objs.push({y:b.y+b.h/2,f:()=>drawBuilding(b,night,t)});
+  for(const tr of trees)if(inView(tr.x,tr.y,150))objs.push({y:tr.y+tr.r*.6,f:()=>drawTree(tr,night,t)});
+  for(const r of rocks)if(inView(r.x,r.y,80))objs.push({y:r.y+r.r,f:()=>{
+    ctx.fillStyle=mixc('#8d979c','#39464c',night);ctx.beginPath();
+    ctx.ellipse(r.x,r.y,r.r,r.r*.72,r.ph,0,TAU);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.16)';ctx.beginPath();
+    ctx.ellipse(r.x-r.r*.3,r.y-r.r*.3,r.r*.45,r.r*.28,r.ph,0,TAU);ctx.fill();}});
+  for(const l of lanternPosts)if(inView(l.x,l.y,130))objs.push({y:l.y+16,f:()=>drawLanternPost(l,night,t)});
+  objs.push({y:PEONY.y+60,f:()=>drawPeony(night,t)});
+  if(G.lanterns)for(const l of G.lanterns)if(!l.got&&inView(l.x,l.y,160))objs.push({y:l.y+16,f:()=>drawRiverLantern(l,night,t)});
+  if(G.npcs)for(const n of G.npcs)if(inView(n.x,n.y,130))objs.push({y:n.y+24,f:()=>drawNPC(n,night,t)});
+  if(G.demons)for(const d of G.demons)if(!d.dead&&inView(d.x,d.y,160))objs.push({y:d.y+30,f:()=>drawDemon(d,night,t)});
+  if(G.state!=='menu')objs.push({y:G.player.y+24,f:()=>drawPlayer(night,t)});
+  objs.sort((a,b)=>a.y-b.y);for(const o of objs)o.f();
+  /* particles */
+  for(const q of G.particles||[]){
+    if(q.kind==='petal'){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);
+      ctx.fillStyle='rgba(250,205,220,.88)';ctx.beginPath();ctx.ellipse(0,0,q.r*1.5,q.r*.75,0,0,TAU);ctx.fill();ctx.restore();}
+    else if(q.kind==='firefly'){const a=.35+.65*Math.abs(Math.sin(q.ph*2.2));
+      glow(q.x,q.y,20,'rgba(255,230,150,A)',a*.75);
+      ctx.fillStyle='rgba(255,240,180,'+a+')';ctx.beginPath();ctx.arc(q.x,q.y,2.1,0,TAU);ctx.fill();}
+    else{ctx.globalAlpha=clamp(q.life*1.8,0,1);ctx.fillStyle=q.c||'#ffd98a';
+      ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,TAU);ctx.fill();ctx.globalAlpha=1;}}
+  ctx.font='bold 16px Georgia';ctx.textAlign='center';
+  for(const f of G.floaters||[]){ctx.globalAlpha=clamp(f.life,0,1);
+    ctx.fillStyle='#ffe9b0';ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=5;
+    ctx.fillText(f.t,f.x,f.y);ctx.shadowBlur=0;ctx.globalAlpha=1;}
+  /* drifting mist bands */
+  for(let i=0;i<5;i++){const y=((i*560+t*13)%(WORLD.h+400))-200;
+    const g=ctx.createLinearGradient(0,y-70,0,y+70);
+    g.addColorStop(0,'rgba(210,226,238,0)');g.addColorStop(.5,'rgba(210,226,238,'+(.05+night*.07)+')');
+    g.addColorStop(1,'rgba(210,226,238,0)');
+    ctx.fillStyle=g;ctx.fillRect(G.cam.x-VW/2-40,y-70,VW+80,140);}
+}
+function drawMinimap(){
+  if(!G||G.state==='menu')return;
+  const W=196,H=147,sx=W/WORLD.w,sy=H/WORLD.h;
+  mmx.clearRect(0,0,W,H);
+  mmx.fillStyle='rgba(24,44,44,.92)';mmx.fillRect(0,0,W,H);
+  mmx.strokeStyle='rgba(110,170,200,.75)';mmx.lineCap='round';
+  for(const c of CANALS){mmx.lineWidth=c.w*sx;mmx.beginPath();
+    c.pts.forEach((p,i)=>i?mmx.lineTo(p[0]*sx,p[1]*sy):mmx.moveTo(p[0]*sx,p[1]*sy));mmx.stroke();}
+  mmx.fillStyle='rgba(232,220,196,.55)';
+  for(const b of buildings)mmx.fillRect(b.x*sx-1.6,b.y*sy-1.6,3.2,3.2);
+  for(const z of ZONES){mmx.fillStyle='rgba(255,217,138,.9)';mmx.beginPath();
+    mmx.arc(z.x*sx,z.y*sy,z.name==='The Great Peony'?4.6:2.6,0,TAU);mmx.fill();}
+  const pulse=2.6+Math.sin(G.time*5)*1.1;
+  mmx.fillStyle='#ffd24d';
+  for(const l of G.lanterns)if(!l.got){mmx.beginPath();mmx.arc(l.x*sx,l.y*sy,pulse,0,TAU);mmx.fill();}
+  mmx.fillStyle='#ff7a66';
+  for(const d of G.demons)if(!d.dead&&d.state==='chase'){mmx.beginPath();mmx.arc(d.x*sx,d.y*sy,2.6,0,TAU);mmx.fill();}
+  if(G.stage===0){const n=G.npcs[0];mmx.fillStyle='#fff';mmx.font='bold 11px Georgia';mmx.textAlign='center';
+    mmx.fillText('!',n.x*sx,n.y*sy-5);}
+  const p=G.player;
+  mmx.save();mmx.translate(p.x*sx,p.y*sy);mmx.rotate(p.dir);
+  mmx.fillStyle='#fff';mmx.beginPath();mmx.moveTo(6,0);mmx.lineTo(-4,-4);mmx.lineTo(-4,4);mmx.closePath();mmx.fill();
+  mmx.restore();
+  mmx.strokeStyle='rgba(255,255,255,.35)';mmx.lineWidth=1;
+  mmx.strokeRect((G.cam.x-VW/2)*sx,(G.cam.y-VH/2)*sy,VW*sx,VH*sy);
+  mmx.fillStyle='rgba(255,233,176,.95)';mmx.font='10px Georgia';mmx.textAlign='left';
+  mmx.fillText('WATER TOWN',7,H-7);
+}
+/* ---------- boot / loop ---------- */
+function startGame(){
+  audio();newGame();
+  $('menu').classList.add('hidden');$('end').classList.add('hidden');$('pause').classList.add('hidden');
+  $('hud').classList.remove('hidden');updateQuest();updateHUD();
+  toast('Find the Old Ferryman at the dock');
+}
+$('startBtn').onclick=startGame;
+$('againBtn').onclick=startGame;
+$('resumeBtn').onclick=()=>{if(G){G.state='play';$('pause').classList.add('hidden');}};
+let last=performance.now(),menuT=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(G)update(dt);else menuT+=dt;
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+/* screenshot staging: ?shot=start|play|end renders a representative scene */
+(function(){
+  const q=new URLSearchParams(location.search),shot=q.get('shot');
+  if(!shot)return;
+  if(shot==='play'||shot==='end'){
+    startGame();
+    G.player.x=1560;G.player.y=1240;G.cam.x=1620;G.cam.y=1180;G.stage=2;G.kills=2;
+    G.lanterns.forEach((l,i)=>l.got=i<7);updateQuest();
+    G.demons[0].x=1830;G.demons[0].y=1120;G.demons[0].state='chase';
+    G.demons[1].x=1330;G.demons[1].y=1420;G.demons[1].state='chase';
+    for(let i=0;i<90;i++)update(1/30);
+    G.player.hp=100;G.player.hurt=0;document.getElementById('hurt').style.opacity=0;updateHUD();
+    if(shot==='end'){G.lanterns.forEach(l=>l.got=true);G.state='end';
+      $('endTitle').innerHTML='The Town Blooms Again<span class="cn">白 牡 丹 开</span>';
+      $('endText').textContent='Twelve lanterns rise over the canals and the Great White Peony opens to the night.';
+      $('end').classList.remove('hidden');}
+  }
+})();
+</script>
+</body>
+</html>
